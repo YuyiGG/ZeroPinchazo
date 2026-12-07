@@ -42,6 +42,8 @@ class Settings:
 
     # Notificaciones
     whatsapp_operador: str = os.getenv("WHATSAPP_NOTIFICAR_OPERADOR", "")
+    # Número de WhatsApp del negocio (usado por la página web para despachos y modo cliente)
+    whatsapp_negocio: str = os.getenv("WHATSAPP_NEGOCIO", "+56993681033")
 
 
 settings = Settings()

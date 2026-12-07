@@ -222,6 +222,20 @@
             backdrop-filter: blur(6px);
             background: rgba(15,23,42,0.65);
         }
+
+        /* Avisos (toasts) no bloqueantes */
+        #toastZona { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 60; display: flex; flex-direction: column; gap: 8px; width: min(92vw, 420px); pointer-events: none; }
+        .toast { pointer-events: auto; padding: 10px 14px; border-radius: 14px; font-size: 12px; font-weight: 700; color: #fff; background: #0f172a; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.35); transition: opacity .4s; }
+        .toast-error { background: #b91c1c; }
+        .toast-ok { background: #15803d; }
+
+        /* Indicador GPS en vivo */
+        .btn-gps.gps-vivo { background: linear-gradient(135deg, #22c55e, #15803d); color: #fff; box-shadow: 0 4px 12px rgba(34,197,94,0.35); }
+
+        /* Modo cliente / operador */
+        body.modo-cliente .solo-operador { display: none !important; }
+        body:not(.modo-cliente) .solo-cliente { display: none !important; }
+        body.modo-cliente #contBtnCalcular { grid-column: span 5 / span 5; }
     </style>
 </head>
 <body class="antialiased selection:bg-amber-100 selection:text-amber-900">
@@ -251,7 +265,7 @@
                 </div>
             </div>
             <!-- Settings button -->
-            <button onclick="toggleModalConfig()" class="w-9 h-9 rounded-xl flex items-center justify-center transition" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12)" title="Ajustes de Tarifas">
+            <button onclick="toggleModalConfig()" class="solo-operador w-9 h-9 rounded-xl flex items-center justify-center transition" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12)" title="Ajustes de Tarifas">
                 <i data-lucide="settings" class="w-4 h-4 text-slate-300"></i>
             </button>
         </div>
@@ -261,7 +275,7 @@
     <main class="max-w-xl w-full mx-auto px-4 py-5 flex flex-col gap-4">
 
         <!-- ===== PASO 1: POSICION DEL TECNICO ===== -->
-        <div class="glass-card p-4">
+        <div class="glass-card p-4 solo-operador">
             <!-- Header paso 1 -->
             <div class="flex items-center justify-between mb-3">
                 <div class="flex items-center gap-2.5">
@@ -271,9 +285,9 @@
                         <span id="labelUbicacionTecnico" class="text-xs font-bold text-slate-800 block leading-tight">Santiago Centro</span>
                     </div>
                 </div>
-                <button onclick="tomarGPSActual()" class="btn-gps pulse-glow" id="btnGPS">
+                <button onclick="toggleGPS()" class="btn-gps pulse-glow" id="btnGPS" title="Seguir automaticamente la posicion GPS del tecnico">
                     <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
-                    Mi GPS
+                    <span id="txtBtnGPS">Activar GPS</span>
                 </button>
             </div>
 
@@ -301,6 +315,16 @@
             </div>
         </div>
 
+        <!-- ===== MODO CLIENTE: UBICACION AUTOMATICA ===== -->
+        <div class="glass-card p-5 solo-cliente text-center space-y-3">
+            <h2 class="font-heading font-black text-lg text-slate-900 leading-tight">Cotiza tu auxilio en segundos</h2>
+            <p id="estadoUbicacionCliente" class="text-xs text-slate-500">Detectando tu ubicacion automaticamente...</p>
+            <button type="button" onclick="ubicarCliente()" class="btn-gps mx-auto" style="padding:10px 18px;font-size:13px">
+                <i data-lucide="locate-fixed" class="w-4 h-4"></i>
+                Usar Mi Ubicacion Actual
+            </button>
+        </div>
+
         <!-- ===== PASO 2: SERVICIO + CLIENTE ===== -->
         <div class="glass-card p-5 space-y-4">
             <!-- Header paso 2 -->
@@ -308,7 +332,7 @@
                 <div class="step-badge mt-0.5">2</div>
                 <div>
                     <span class="text-[9px] uppercase font-bold text-slate-400 tracking-widest block">Servicio y Destino</span>
-                    <h2 class="font-heading font-black text-base text-slate-900 leading-tight">Que necesita el cliente?</h2>
+                    <h2 class="font-heading font-black text-base text-slate-900 leading-tight"><span class="solo-operador">Que necesita el cliente?</span><span class="solo-cliente">Que necesitas?</span></h2>
                     <p class="text-[11px] text-slate-500 mt-0.5">Autos, SUV y Camionetas en Santiago RM</p>
                 </div>
             </div>
@@ -341,15 +365,17 @@
                     <input
                         type="text"
                         id="inputDireccionCliente"
-                        placeholder="Direccion, cruce o coordenadas del cliente..."
-                        value="Av. Providencia 1234, Santiago"
+                        placeholder="Pega la direccion, el link de Google Maps o el mensaje del cliente..."
+                        autocomplete="street-address"
                         class="w-full border border-slate-200 focus:bg-white focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10 rounded-2xl py-3 pl-10 pr-4 text-xs font-semibold text-slate-800 placeholder-slate-400 outline-none transition"
                         style="background:#f8fafc"
                     >
                 </div>
 
+                <p id="hintDireccion" class="text-[10px] text-slate-400 font-semibold -mt-1">Se calcula solo al pegar o al dejar de escribir.</p>
+
                 <!-- Accesos rapidos -->
-                <div class="flex flex-wrap gap-1.5">
+                <div class="flex flex-wrap gap-1.5 solo-operador">
                     <span class="text-[10px] text-slate-400 font-semibold w-full">Accesos rapidos:</span>
                     <button type="button" onclick="setDireccionRapida('Plaza Italia, Santiago')" class="text-[10px] font-semibold bg-slate-100 hover:bg-amber-100 hover:text-amber-800 text-slate-600 px-2.5 py-1 rounded-full transition">Plaza Italia</button>
                     <button type="button" onclick="setDireccionRapida('La Florida, Santiago')" class="text-[10px] font-semibold bg-slate-100 hover:bg-amber-100 hover:text-amber-800 text-slate-600 px-2.5 py-1 rounded-full transition">La Florida</button>
@@ -359,14 +385,14 @@
 
                 <!-- Fila: telefono + calcular -->
                 <div class="grid grid-cols-5 gap-2">
-                    <div class="col-span-2">
+                    <div class="col-span-2 solo-operador">
                         <label class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block mb-1">WhatsApp Cliente:</label>
                         <div class="relative">
                             <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none">
                                 <i data-lucide="phone" class="w-3.5 h-3.5 text-slate-400"></i>
                             </div>
                             <input
-                                type="text"
+                                type="tel"
                                 id="inputTelefonoCliente"
                                 placeholder="+569..."
                                 class="w-full border border-slate-200 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/10 rounded-xl py-2 pl-7 pr-2 text-[11px] font-semibold text-slate-800 outline-none transition"
@@ -374,7 +400,7 @@
                             >
                         </div>
                     </div>
-                    <div class="col-span-3 flex items-end">
+                    <div class="col-span-3 flex items-end" id="contBtnCalcular">
                         <button type="submit" id="btnCalcular" class="w-full font-black py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 text-xs transition active:scale-[0.98] text-white" style="background:linear-gradient(135deg,#0f172a,#1e293b);box-shadow:0 8px 20px -4px rgba(0,0,0,0.3)">
                             <i data-lucide="zap" class="w-4 h-4 text-amber-400"></i>
                             <span>Calcular Presupuesto</span>
@@ -452,8 +478,16 @@
                 <div id="map"></div>
             </div>
 
+            <!-- Boton para el cliente (modo cliente) -->
+            <div class="solo-cliente pt-1">
+                <a id="btnPedirTecnico" href="#" target="_blank" class="btn-wsp-cliente text-white font-black py-4 px-3 rounded-2xl flex items-center justify-center gap-2 text-sm active:scale-[0.98]">
+                    <i data-lucide="send" class="w-4 h-4"></i>
+                    <span>Enviar Tecnico a Mi Ubicacion (WhatsApp)</span>
+                </a>
+            </div>
+
             <!-- Mensaje para el cliente -->
-            <div class="space-y-2.5 pt-1 border-t border-slate-100">
+            <div class="space-y-2.5 pt-1 border-t border-slate-100 solo-operador">
                 <div class="flex items-center justify-between">
                     <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                         <i data-lucide="message-square" class="w-4 h-4 text-emerald-500"></i>
@@ -548,6 +582,15 @@
                 </div>
             </div>
 
+            <div class="text-xs">
+                <label class="text-slate-700 font-bold block mb-1.5 flex items-center gap-1.5">
+                    <i data-lucide="link" class="w-3.5 h-3.5 text-amber-500"></i>
+                    Link para clientes (cotizan solos con su GPS):
+                </label>
+                <button type="button" onclick="copiarLinkClientes()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 rounded-xl transition" id="btnLinkClientes">Copiar link para clientes</button>
+            </div>
+            <p class="text-[10px] text-slate-400 text-center">Los cambios se guardan automaticamente.</p>
+
             <button onclick="guardarAjustes()" class="w-full font-black py-3 rounded-2xl text-sm transition active:scale-[0.98] text-slate-900" style="background:linear-gradient(135deg,#f59e0b,#d97706);box-shadow:0 8px 20px -4px rgba(245,158,11,0.4)">
                 Guardar Ajustes
             </button>
@@ -582,28 +625,70 @@
         </div>
     </div>
 
+    <div id="toastZona" aria-live="polite"></div>
+
     <!-- ===================== JAVASCRIPT ===================== -->
     <script>
         lucide.createIcons();
+
+        // ====================================================================
+        // CONFIGURACION DEL NEGOCIO (valores por defecto, se editan una vez)
+        // Si la pagina se sirve desde el backend FastAPI, se reemplazan
+        // automaticamente con los valores de /api/v1/config (.env).
+        // ====================================================================
+        var CONFIG = {
+            whatsappNegocio: '+56993681033',
+            tecnicoBase: { lat: -33.4372, lng: -70.6345, nombre: 'Santiago Centro' },
+            tarifas: { cargoBase: 15000, precioKm: 1200, kmIncluidos: 3, minimo: 18000, redondeo: 500, margen: 0.10 },
+            gpsRecalcMetros: 300,      // recotizar solo si el tecnico se movio mas que esto
+            gpsRecalcSegundos: 30,     // y como maximo una vez cada N segundos
+            backendPollSegundos: 15,   // cada cuanto se consulta el GPS del movil en el backend
+            autoCalcMs: 1500           // espera tras dejar de escribir antes de cotizar solo
+        };
+
+        var PARAMS = new URLSearchParams(location.search);
+        var MODO_CLIENTE = PARAMS.get('modo') === 'cliente' || /\/cliente\/?$/.test(location.pathname);
+        if (MODO_CLIENTE) document.body.classList.add('modo-cliente');
+
+        function lsNum(clave, porDefecto) {
+            if (MODO_CLIENTE) return porDefecto;
+            var v = parseFloat(localStorage.getItem(clave));
+            return isNaN(v) ? porDefecto : v;
+        }
+        function lsStr(clave, porDefecto) {
+            if (MODO_CLIENTE) return porDefecto;
+            return localStorage.getItem(clave) || porDefecto;
+        }
+        function guardarLS(clave, valor) {
+            if (!MODO_CLIENTE) localStorage.setItem(clave, valor);
+        }
 
         // ---- Estado global de la aplicacion ----
         var APP = {
             servicioActual: 'vulcanizacion',
             tecnico: {
-                lat: parseFloat(localStorage.getItem('zp_lat')) || -33.4372,
-                lng: parseFloat(localStorage.getItem('zp_lng')) || -70.6345,
-                nombre: localStorage.getItem('zp_nombre') || 'Santiago Centro'
+                lat: lsNum('zp_lat', CONFIG.tecnicoBase.lat),
+                lng: lsNum('zp_lng', CONFIG.tecnicoBase.lng),
+                nombre: lsStr('zp_nombre', CONFIG.tecnicoBase.nombre)
             },
             tarifas: {
-                cargoBase:    parseInt(localStorage.getItem('zp_base'))   || 15000,
-                precioKm:     parseInt(localStorage.getItem('zp_km'))     || 1200,
-                kmIncluidos:  parseInt(localStorage.getItem('zp_kminc'))  || 3,
-                minimo:       parseInt(localStorage.getItem('zp_min'))    || 18000,
-                redondeo: 500,
-                margen: 0.10,
-                whatsappTecnico: localStorage.getItem('zp_wsp_tec') || '+56993681033'
+                cargoBase:   lsNum('zp_base',  CONFIG.tarifas.cargoBase),
+                precioKm:    lsNum('zp_km',    CONFIG.tarifas.precioKm),
+                kmIncluidos: lsNum('zp_kminc', CONFIG.tarifas.kmIncluidos),
+                minimo:      lsNum('zp_min',   CONFIG.tarifas.minimo),
+                redondeo: CONFIG.tarifas.redondeo,
+                margen: CONFIG.tarifas.margen,
+                whatsappTecnico: lsStr('zp_wsp_tec', CONFIG.whatsappNegocio)
             },
+            // Seguir el GPS automaticamente (activado por defecto)
+            seguirGPS: MODO_CLIENTE ? true : localStorage.getItem('zp_auto_gps') !== '0',
+            gpsWatchId: null,
+            backendVivo: false,
+            ultimoRecalc: null,
             cliente: null,
+            ultimo: null,
+            calcSeq: 0,
+            geoCache: {},
             map: null,
             layers: []
         };
@@ -611,6 +696,55 @@
         // ---- Utilidades ----
         function formatoCLP(val) {
             return '$' + Math.round(val).toLocaleString('es-CL');
+        }
+
+        function sinAcentos(t) {
+            return (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+        }
+
+        function distanciaMetros(lat1, lng1, lat2, lng2) {
+            var R = 6371000;
+            var dLat = (lat2 - lat1) * Math.PI / 180;
+            var dLon = (lng2 - lng1) * Math.PI / 180;
+            var a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                    Math.sin(dLon/2) * Math.sin(dLon/2);
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        async function fetchJSON(url, ms) {
+            var ctrl = new AbortController();
+            var t = setTimeout(function() { ctrl.abort(); }, ms || 8000);
+            try {
+                var r = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                var ct = r.headers.get('content-type') || '';
+                if (ct.indexOf('json') === -1) throw new Error('Respuesta no JSON');
+                return await r.json();
+            } finally {
+                clearTimeout(t);
+            }
+        }
+
+        function esperar(ms) { return new Promise(function(r) { setTimeout(r, ms); }); }
+
+        // Avisos no bloqueantes (reemplazan los alert())
+        function avisar(msg, tipo) {
+            var zona = document.getElementById('toastZona');
+            var d = document.createElement('div');
+            d.className = 'toast toast-' + (tipo || 'info');
+            d.textContent = msg;
+            zona.appendChild(d);
+            setTimeout(function() {
+                d.style.opacity = '0';
+                setTimeout(function() { d.remove(); }, 400);
+            }, 4000);
+        }
+
+        function setHint(msg, error) {
+            var h = document.getElementById('hintDireccion');
+            h.textContent = msg;
+            h.style.color = error ? '#b91c1c' : '';
         }
 
         // ---- Modales ----
@@ -637,10 +771,12 @@
         }
 
         // ---- Cambiar tipo de servicio ----
-        function cambiarTipoServicio(tipo) {
+        function cambiarTipoServicio(tipo, sinRecalcular) {
             APP.servicioActual = tipo;
             var lblVulca  = document.getElementById('lblServicioVulca');
             var lblBateria = document.getElementById('lblServicioBateria');
+            var radio = document.querySelector('input[name="tipoServicio"][value="' + tipo + '"]');
+            if (radio) radio.checked = true;
 
             if (tipo === 'vulcanizacion') {
                 lblVulca.className = 'servicio-card selected border-2 border-amber-500 rounded-2xl p-3 flex items-center gap-2.5';
@@ -658,77 +794,204 @@
                 document.getElementById('txtLabelBase').innerText = 'Salida y puente de bateria in situ:';
             }
 
-            if (APP.cliente) recalcularCotizacion();
+            if (APP.ultimo && !sinRecalcular) generarMensajes();
         }
 
         // ---- Posicion del Tecnico ----
-        function setPosicionTecnico(lat, lng, nombre) {
+        // opts.automatico = true cuando viene del GPS (no desactiva el seguimiento)
+        function setPosicionTecnico(lat, lng, nombre, opts) {
+            opts = opts || {};
+            if (!opts.automatico && APP.seguirGPS && !MODO_CLIENTE) {
+                detenerSeguimientoGPS(false);
+                avisar('Posicion fijada a mano. El GPS automatico quedo en pausa.');
+            }
+
             APP.tecnico.lat = lat;
             APP.tecnico.lng = lng;
             APP.tecnico.nombre = nombre;
 
-            localStorage.setItem('zp_lat', lat);
-            localStorage.setItem('zp_lng', lng);
-            localStorage.setItem('zp_nombre', nombre);
+            guardarLS('zp_lat', lat);
+            guardarLS('zp_lng', lng);
+            guardarLS('zp_nombre', nombre);
 
             document.getElementById('inputManualLat').value = lat;
             document.getElementById('inputManualLng').value = lng;
 
             actualizarEtiquetaTecnico();
-            if (APP.cliente) recalcularCotizacion();
+            if (!APP.cliente) return;
+            if (opts.automatico) recalcularSiSeMovio();
+            else recalcularCotizacion();
         }
 
-        function tomarGPSActual() {
-            if (!navigator.geolocation) {
-                alert('Tu navegador no soporta GPS.');
+        // Recotiza solo si el tecnico se movio lo suficiente (evita saturar el servicio de rutas)
+        function recalcularSiSeMovio() {
+            var u = APP.ultimoRecalc;
+            if (!u) return recalcularCotizacion({ silencioso: true });
+            var metros = distanciaMetros(u.lat, u.lng, APP.tecnico.lat, APP.tecnico.lng);
+            var seg = (Date.now() - u.t) / 1000;
+            if (metros >= CONFIG.gpsRecalcMetros && seg >= CONFIG.gpsRecalcSegundos) {
+                recalcularCotizacion({ silencioso: true });
+            }
+        }
+
+        function marcarBotonGPS(estado) {
+            var btn = document.getElementById('btnGPS');
+            var txt = document.getElementById('txtBtnGPS');
+            btn.classList.remove('gps-vivo', 'pulse-glow');
+            if (estado === 'vivo') {
+                btn.classList.add('gps-vivo');
+                txt.textContent = 'GPS en vivo';
+            } else if (estado === 'buscando') {
+                btn.classList.add('pulse-glow');
+                txt.textContent = 'Buscando GPS...';
+            } else {
+                btn.classList.add('pulse-glow');
+                txt.textContent = 'Activar GPS';
+            }
+        }
+
+        function toggleGPS() {
+            if (APP.seguirGPS) {
+                detenerSeguimientoGPS(false);
+                avisar('Seguimiento GPS desactivado.');
+            } else {
+                iniciarSeguimientoGPS(true);
+            }
+        }
+
+        function iniciarSeguimientoGPS(desdeBoton) {
+            APP.seguirGPS = true;
+            guardarLS('zp_auto_gps', '1');
+
+            // Si el backend ya entrega el GPS del movil, ese tiene prioridad
+            if (APP.backendVivo) {
+                sincronizarBackend();
+                marcarBotonGPS('vivo');
                 return;
             }
-            var btn = document.getElementById('btnGPS');
-            btn.innerHTML = '<span class="spin">&#8635;</span> Obteniendo...';
-            btn.disabled = true;
+            if (!navigator.geolocation) {
+                if (desdeBoton) avisar('Tu navegador no soporta GPS.', 'error');
+                marcarBotonGPS('apagado');
+                return;
+            }
+            if (APP.gpsWatchId !== null) return;
 
-            navigator.geolocation.getCurrentPosition(
+            marcarBotonGPS('buscando');
+            APP.gpsWatchId = navigator.geolocation.watchPosition(
                 function(pos) {
-                    setPosicionTecnico(pos.coords.latitude, pos.coords.longitude, 'GPS Actual');
-                    btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg> Mi GPS';
-                    btn.disabled = false;
-                    lucide.createIcons();
+                    if (APP.backendVivo || !APP.seguirGPS) return;
+                    setPosicionTecnico(pos.coords.latitude, pos.coords.longitude, 'GPS en vivo', { automatico: true });
+                    marcarBotonGPS('vivo');
                 },
                 function(err) {
-                    alert('No se pudo obtener el GPS. Verifica los permisos del navegador.');
-                    btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg> Mi GPS';
-                    btn.disabled = false;
+                    if (err.code === 1) {
+                        // Permiso denegado: no volver a pedirlo automaticamente
+                        detenerSeguimientoGPS(false);
+                        if (desdeBoton) avisar('Permiso de GPS denegado. Activalo en los ajustes del navegador.', 'error');
+                    } else if (desdeBoton) {
+                        avisar('Aun no hay senal GPS. Seguimos intentando...', 'info');
+                    }
                 },
-                { enableHighAccuracy: true, timeout: 8000 }
+                { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
             );
+        }
+
+        function detenerSeguimientoGPS(guardarPreferenciaActiva) {
+            if (APP.gpsWatchId !== null) navigator.geolocation.clearWatch(APP.gpsWatchId);
+            APP.gpsWatchId = null;
+            APP.seguirGPS = false;
+            if (!guardarPreferenciaActiva) guardarLS('zp_auto_gps', '0');
+            marcarBotonGPS('apagado');
+        }
+
+        // Compatibilidad con la funcion anterior
+        function tomarGPSActual() { iniciarSeguimientoGPS(true); }
+
+        // ---- Backend opcional (FastAPI): GPS real del movil y tarifas del .env ----
+        async function cargarConfigBackend() {
+            try {
+                var c = await fetchJSON('/api/v1/config', 4000);
+                if (!c || !c.tarifas) return false;
+                var mapa = { cargoBase: 'zp_base', precioKm: 'zp_km', kmIncluidos: 'zp_kminc', minimo: 'zp_min' };
+                Object.keys(mapa).forEach(function(k) {
+                    if (typeof c.tarifas[k] === 'number') {
+                        CONFIG.tarifas[k] = c.tarifas[k];
+                        // Los ajustes manuales del operador en este navegador tienen prioridad
+                        if (MODO_CLIENTE || localStorage.getItem(mapa[k]) === null) APP.tarifas[k] = c.tarifas[k];
+                    }
+                });
+                if (typeof c.tarifas.redondeo === 'number') APP.tarifas.redondeo = c.tarifas.redondeo;
+                if (typeof c.tarifas.margen === 'number') APP.tarifas.margen = c.tarifas.margen;
+                if (c.whatsapp_negocio) {
+                    CONFIG.whatsappNegocio = c.whatsapp_negocio;
+                    if (MODO_CLIENTE || localStorage.getItem('zp_wsp_tec') === null) APP.tarifas.whatsappTecnico = c.whatsapp_negocio;
+                }
+                if (c.base && typeof c.base.lat === 'number' && MODO_CLIENTE && !APP.backendVivo) {
+                    APP.tecnico = { lat: c.base.lat, lng: c.base.lng, nombre: c.base.nombre || 'Taller' };
+                }
+                return true;
+            } catch (e) {
+                return false; // Sitio estatico (Vercel): se usan los valores de CONFIG
+            }
+        }
+
+        async function sincronizarBackend() {
+            try {
+                var d = await fetchJSON('/api/v1/vehiculo', 4000);
+                if (typeof d.latitud !== 'number') return false;
+                APP.backendVivo = d.origen !== 'taller_base';
+                if (APP.backendVivo && APP.seguirGPS) {
+                    if (APP.gpsWatchId !== null) {
+                        navigator.geolocation.clearWatch(APP.gpsWatchId);
+                        APP.gpsWatchId = null;
+                    }
+                    var cambio = d.latitud !== APP.tecnico.lat || d.longitud !== APP.tecnico.lng;
+                    if (cambio) setPosicionTecnico(d.latitud, d.longitud, 'GPS del movil (en vivo)', { automatico: true });
+                    if (!MODO_CLIENTE) marcarBotonGPS('vivo');
+                }
+                return true;
+            } catch (e) {
+                return false;
+            }
         }
 
         function guardarCoordenadasManuales() {
             var lat = parseFloat(document.getElementById('inputManualLat').value);
             var lng = parseFloat(document.getElementById('inputManualLng').value);
             if (isNaN(lat) || isNaN(lng)) {
-                alert('Coordenadas invalidas. Revisa los valores ingresados.');
+                avisar('Coordenadas invalidas. Revisa los valores ingresados.', 'error');
                 return;
             }
             setPosicionTecnico(lat, lng, 'Manual (' + lat.toFixed(3) + ', ' + lng.toFixed(3) + ')');
             toggleModalCoordenadas();
         }
 
-        function guardarAjustes() {
-            APP.tarifas.cargoBase   = parseInt(document.getElementById('cfgBase').value)       || 15000;
-            APP.tarifas.precioKm    = parseInt(document.getElementById('cfgPrecioKm').value)   || 1200;
-            APP.tarifas.kmIncluidos = parseInt(document.getElementById('cfgKmInc').value)      || 3;
-            APP.tarifas.minimo      = parseInt(document.getElementById('cfgMinimo').value)     || 18000;
-            APP.tarifas.whatsappTecnico = document.getElementById('cfgWhatsappTecnico').value.trim() || '+56993681033';
+        function guardarAjustes(mantenerAbierto) {
+            APP.tarifas.cargoBase   = parseInt(document.getElementById('cfgBase').value)       || CONFIG.tarifas.cargoBase;
+            APP.tarifas.precioKm    = parseInt(document.getElementById('cfgPrecioKm').value)   || CONFIG.tarifas.precioKm;
+            var kmInc = parseInt(document.getElementById('cfgKmInc').value);
+            APP.tarifas.kmIncluidos = isNaN(kmInc) ? CONFIG.tarifas.kmIncluidos : kmInc;
+            APP.tarifas.minimo      = parseInt(document.getElementById('cfgMinimo').value)     || CONFIG.tarifas.minimo;
+            APP.tarifas.whatsappTecnico = document.getElementById('cfgWhatsappTecnico').value.trim() || CONFIG.whatsappNegocio;
 
-            localStorage.setItem('zp_base',    APP.tarifas.cargoBase);
-            localStorage.setItem('zp_km',      APP.tarifas.precioKm);
-            localStorage.setItem('zp_kminc',   APP.tarifas.kmIncluidos);
-            localStorage.setItem('zp_min',     APP.tarifas.minimo);
-            localStorage.setItem('zp_wsp_tec', APP.tarifas.whatsappTecnico);
+            guardarLS('zp_base',    APP.tarifas.cargoBase);
+            guardarLS('zp_km',      APP.tarifas.precioKm);
+            guardarLS('zp_kminc',   APP.tarifas.kmIncluidos);
+            guardarLS('zp_min',     APP.tarifas.minimo);
+            guardarLS('zp_wsp_tec', APP.tarifas.whatsappTecnico);
 
-            toggleModalConfig();
-            if (APP.cliente) recalcularCotizacion();
+            if (mantenerAbierto !== true) toggleModalConfig();
+            if (APP.ultimo) generarMensajes();
+        }
+
+        function copiarLinkClientes() {
+            var base = location.href.split('#')[0].split('?')[0];
+            var link = base + '?modo=cliente';
+            navigator.clipboard.writeText(link).then(function() {
+                avisar('Link copiado: ' + link, 'ok');
+            }).catch(function() {
+                prompt('Copia este link para tus clientes:', link);
+            });
         }
 
         function actualizarEtiquetaTecnico() {
@@ -738,68 +1001,194 @@
             document.getElementById('dispLng').innerText = APP.tecnico.lng.toFixed(5);
         }
 
-        // ---- Accesos rapidos de direccion ----
-        function setDireccionRapida(dir) {
-            document.getElementById('inputDireccionCliente').value = dir;
-            ejecutarCotizacion(null);
+        // ---- Telefono: normaliza solo el formato chileno ----
+        function normalizarTelefono(v) {
+            var d = (v || '').replace(/\D/g, '');
+            if (d.length === 8) d = '569' + d;
+            if (d.length === 9 && d.charAt(0) === '9') d = '56' + d;
+            if (d.length === 11 && d.indexOf('569') === 0) {
+                return '+56 9 ' + d.substr(3, 4) + ' ' + d.substr(7);
+            }
+            return (v || '').trim();
         }
 
-        // ---- Cotizacion principal ----
-        async function ejecutarCotizacion(e) {
-            if (e) e.preventDefault();
-            var query = document.getElementById('inputDireccionCliente').value.trim();
-            if (!query) return;
+        // ---- Lectura inteligente de lo que se pega o escribe ----
+        // Detecta: coordenadas, links de Google Maps, telefono, tipo de servicio y direccion.
+        function analizarTexto(texto) {
+            var r = { coords: null, tel: null, servicio: null, candidatos: [], linkCorto: false };
 
-            var btn = document.getElementById('btnCalcular');
-            btn.disabled = true;
-            btn.innerHTML = '<span class="spin" style="display:inline-block">&#8635;</span>&nbsp; Calculando...';
-
-            try {
-                var coordMatch = query.match(/(-?\d+\.?\d*)[,\s]+(-?\d+\.?\d*)/);
-                if (coordMatch) {
-                    APP.cliente = {
-                        lat: parseFloat(coordMatch[1]),
-                        lng: parseFloat(coordMatch[2]),
-                        direccion: 'Ubicacion GPS (' + coordMatch[1] + ', ' + coordMatch[2] + ')'
-                    };
-                    await recalcularCotizacion();
-                } else {
-                    var resp = await fetch(
-                        'https://nominatim.openstreetmap.org/search?format=json&countrycodes=cl&q=' +
-                        encodeURIComponent(query) + '&limit=1'
-                    );
-                    var data = await resp.json();
-
-                    if (data && data.length > 0) {
-                        var r = data[0];
-                        APP.cliente = {
-                            lat: parseFloat(r.lat),
-                            lng: parseFloat(r.lon),
-                            direccion: query
-                        };
-                        await recalcularCotizacion();
-                    } else {
-                        alert('No se encontro esa direccion. Intenta agregar la comuna (ej: Providencia, Las Condes, Maipu).');
-                    }
+            var patrones = [
+                /@(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/,
+                /!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/,
+                /[?&](?:q|ll|query|destination|daddr|center|sll)=(?:loc:)?(-?\d{1,2}\.\d+)(?:,|%2C)\s*(-?\d{1,3}\.\d+)/i,
+                /(-?\d{1,2}\.\d{3,})\s*[,;]?\s+(-?\d{1,3}\.\d{3,})/,
+                /(-?\d{1,2}\.\d{3,}),(-?\d{1,3}\.\d{3,})/
+            ];
+            for (var i = 0; i < patrones.length && !r.coords; i++) {
+                var m = texto.match(patrones[i]);
+                if (m) {
+                    var la = parseFloat(m[1]), lo = parseFloat(m[2]);
+                    if (Math.abs(la) <= 90 && Math.abs(lo) <= 180) r.coords = { lat: la, lng: lo };
                 }
-            } catch (err) {
-                console.error(err);
-                alert('Error al calcular la ruta. Verifica tu conexion a internet.');
-            } finally {
-                btn.disabled = false;
-                btn.innerHTML = '<i data-lucide="zap" class="w-4 h-4 text-amber-400"></i><span>Calcular Presupuesto</span>';
-                lucide.createIcons();
+            }
+            if (/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(texto)) r.linkCorto = true;
+
+            var mTel = texto.match(/(?:\+?\s?56[\s.-]?)?9[\s.-]?\d{4}[\s.-]?\d{4}\b/);
+            if (mTel) r.tel = mTel[0];
+
+            var low = sinAcentos(texto);
+            if (/bateri|no (me )?(parte|arranca|enciende|prende)|puente|descargad/.test(low)) r.servicio = 'bateria';
+            else if (/pinch|\bpana\b|rueda|neumatic|llanta|parche|vulcaniz|reventad/.test(low)) r.servicio = 'vulcanizacion';
+
+            // Candidatos de direccion (de mas especifico a mas general)
+            var limpio = texto.replace(/https?:\/\/\S+/g, ' ');
+            if (r.tel) limpio = limpio.replace(r.tel, ' ');
+            limpio = limpio.replace(/\s+/g, ' ').trim();
+
+            var cands = [];
+            var mFrase = limpio.match(/(?:estoy en|estamos en|me encuentro en|ubicad[oa] en|quede en|direcci[oó]n(?: es)?:?|en la direcci[oó]n)\s+(?:la |el )?([^.!?\n]+)/i);
+            if (mFrase) cands.push(mFrase[1]);
+            var mCalle = limpio.match(/((?:av(?:enida)?\.?|avda\.?|calle|pasaje|psje\.?|camino|ruta|autopista)\s+[^,.!?\n]*?\d+(?:\s*,\s*[^,.!?\n]+){0,2})/i);
+            if (mCalle) cands.push(mCalle[1]);
+            if (limpio.length <= 90) cands.push(limpio);
+
+            var vistos = {};
+            r.candidatos = cands.map(function(c) { return c.replace(/^[\s,:-]+|[\s,:-]+$/g, ''); })
+                .filter(function(c) {
+                    var k = c.toLowerCase();
+                    if (c.length < 4 || vistos[k]) return false;
+                    vistos[k] = true;
+                    return true;
+                }).slice(0, 3);
+            return r;
+        }
+
+        async function geocodificar(q) {
+            var k = q.toLowerCase();
+            if (APP.geoCache[k] !== undefined) return APP.geoCache[k];
+            var data = await fetchJSON(
+                'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=cl&accept-language=es' +
+                '&viewbox=-71.05,-33.20,-70.40,-33.75&q=' + encodeURIComponent(q), 8000);
+            var res = (data && data.length) ? { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) } : null;
+            APP.geoCache[k] = res;
+            return res;
+        }
+
+        // Convierte coordenadas en una direccion legible para el mensaje
+        async function direccionDesdeCoords(lat, lng) {
+            try {
+                var d = await fetchJSON('https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&accept-language=es&lat=' +
+                    lat + '&lon=' + lng, 5000);
+                var a = d.address || {};
+                var calle = [a.road || a.pedestrian || a.footway, a.house_number].filter(Boolean).join(' ');
+                var comuna = a.suburb || a.city_district || a.city || a.town || a.village;
+                var txt = [calle, comuna].filter(Boolean).join(', ');
+                return txt || (d.display_name || '').split(',').slice(0, 3).join(',');
+            } catch (e) {
+                return null;
             }
         }
 
+        function setCargando(si) {
+            var btn = document.getElementById('btnCalcular');
+            btn.disabled = si;
+            btn.innerHTML = si
+                ? '<span class="spin" style="display:inline-block">&#8635;</span>&nbsp; Calculando...'
+                : '<i data-lucide="zap" class="w-4 h-4 text-amber-400"></i><span>Calcular Presupuesto</span>';
+            if (!si) lucide.createIcons();
+        }
+
+        // origen: 'tipeo' | 'pegado' | 'boton' | 'gps' | 'url'
+        async function procesarEntrada(texto, origen) {
+            texto = (texto || '').trim();
+            if (!texto) return;
+            var seq = ++APP.calcSeq;
+            var a = analizarTexto(texto);
+            var inputDir = document.getElementById('inputDireccionCliente');
+
+            if (a.tel && !MODO_CLIENTE) {
+                var inTel = document.getElementById('inputTelefonoCliente');
+                if (!inTel.value.trim() || origen === 'pegado') {
+                    inTel.value = normalizarTelefono(a.tel);
+                    avisar('Telefono del cliente detectado: ' + inTel.value, 'ok');
+                }
+            }
+            if (a.servicio && a.servicio !== APP.servicioActual) cambiarTipoServicio(a.servicio, true);
+
+            setCargando(true);
+            try {
+                if (a.coords) {
+                    if (origen === 'pegado') inputDir.value = a.coords.lat.toFixed(6) + ', ' + a.coords.lng.toFixed(6);
+                    setHint('Buscando la direccion de esas coordenadas...');
+                    var dir = await direccionDesdeCoords(a.coords.lat, a.coords.lng);
+                    if (seq !== APP.calcSeq) return;
+                    APP.cliente = {
+                        lat: a.coords.lat,
+                        lng: a.coords.lng,
+                        direccion: dir || ('Ubicacion GPS (' + a.coords.lat.toFixed(5) + ', ' + a.coords.lng.toFixed(5) + ')')
+                    };
+                    if (origen === 'gps' && dir) inputDir.value = dir;
+                    await recalcularCotizacion();
+                    setHint('Ubicacion: ' + APP.cliente.direccion);
+                    return;
+                }
+
+                if (!a.candidatos.length) {
+                    if (a.linkCorto) {
+                        setHint('Los links cortos de Google Maps no se pueden leer. Pide al cliente el pin de ubicacion o pega las coordenadas.', true);
+                        avisar('Link corto de Google Maps: abrelo y copia las coordenadas.', 'error');
+                    }
+                    return;
+                }
+
+                setHint('Buscando direccion...');
+                for (var i = 0; i < a.candidatos.length; i++) {
+                    if (i > 0) await esperar(1100); // respeta el limite de 1 consulta/seg de OpenStreetMap
+                    var cand = a.candidatos[i];
+                    var geo = await geocodificar(cand);
+                    if (seq !== APP.calcSeq) return;
+                    if (geo) {
+                        APP.cliente = { lat: geo.lat, lng: geo.lng, direccion: cand };
+                        if (origen === 'pegado') inputDir.value = cand;
+                        await recalcularCotizacion();
+                        setHint('Ubicacion encontrada: ' + cand);
+                        return;
+                    }
+                }
+                setHint('No encontramos esa direccion. Agrega la comuna (ej: Providencia, Las Condes, Maipu).', true);
+                if (origen !== 'tipeo') avisar('No se encontro esa direccion. Intenta agregar la comuna.', 'error');
+            } catch (err) {
+                console.error(err);
+                if (origen !== 'tipeo') avisar('Error al calcular. Verifica tu conexion a internet.', 'error');
+                setHint('No se pudo calcular (sin conexion?).', true);
+            } finally {
+                if (seq === APP.calcSeq) setCargando(false);
+            }
+        }
+
+        // ---- Accesos rapidos de direccion ----
+        function setDireccionRapida(dir) {
+            document.getElementById('inputDireccionCliente').value = dir;
+            procesarEntrada(dir, 'boton');
+        }
+
+        // ---- Cotizacion principal (boton / Enter) ----
+        async function ejecutarCotizacion(e) {
+            if (e) e.preventDefault();
+            clearTimeout(APP.timerAuto);
+            await procesarEntrada(document.getElementById('inputDireccionCliente').value, 'boton');
+        }
+
         // ---- Recalculo de cotizacion ----
-        async function recalcularCotizacion() {
+        async function recalcularCotizacion(opts) {
+            opts = opts || {};
             if (!APP.cliente) return;
 
             var tLat = APP.tecnico.lat;
             var tLng = APP.tecnico.lng;
             var cLat = APP.cliente.lat;
             var cLng = APP.cliente.lng;
+            APP.ultimoRecalc = { lat: tLat, lng: tLng, t: Date.now() };
 
             var km = 0;
             var minutos = 0;
@@ -808,8 +1197,7 @@
                 var url = 'https://router.project-osrm.org/route/v1/driving/' +
                     tLng + ',' + tLat + ';' + cLng + ',' + cLat +
                     '?overview=full&geometries=geojson';
-                var res = await fetch(url);
-                var data = await res.json();
+                var data = await fetchJSON(url, 8000);
 
                 if (data.code === 'Ok' && data.routes && data.routes.length > 0) {
                     var ruta = data.routes[0];
@@ -821,18 +1209,31 @@
                 }
             } catch (err) {
                 // Fallback: calculo haversine
-                var dLat = (cLat - tLat) * Math.PI / 180;
-                var dLon = (cLng - tLng) * Math.PI / 180;
-                var a = Math.sin(dLat/2)*Math.sin(dLat/2) +
-                        Math.cos(tLat * Math.PI / 180) * Math.cos(cLat * Math.PI / 180) *
-                        Math.sin(dLon/2)*Math.sin(dLon/2);
-                var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-                km = 6371 * c * 1.35;
+                km = distanciaMetros(tLat, tLng, cLat, cLng) / 1000 * 1.35;
                 minutos = Math.max(8, Math.ceil((km / 30) * 60));
                 dibujarMapa(null);
             }
 
-            // Calculo de tarifas
+            APP.ultimo = { km: km, minutos: minutos };
+            generarMensajes();
+
+            // Mostrar card resultado
+            var card = document.getElementById('cardResultado');
+            var estabaOculta = card.classList.contains('hidden');
+            card.classList.remove('hidden');
+            card.classList.add('slide-up');
+            if (!opts.silencioso || estabaOculta) {
+                setTimeout(function() { card.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 100);
+            }
+            lucide.createIcons();
+        }
+
+        // Calcula tarifas y arma los mensajes (sin volver a pedir la ruta)
+        function generarMensajes() {
+            if (!APP.ultimo || !APP.cliente) return;
+            var km = APP.ultimo.km, minutos = APP.ultimo.minutos;
+            var cLat = APP.cliente.lat, cLng = APP.cliente.lng;
+
             var kmExtra  = Math.max(0, km - APP.tarifas.kmIncluidos);
             var costoKm  = kmExtra * APP.tarifas.precioKm;
             var subtotal = Math.max(APP.tarifas.cargoBase + costoKm, APP.tarifas.minimo);
@@ -841,7 +1242,6 @@
             var minimo   = Math.ceil((subtotal * (1 - APP.tarifas.margen)) / paso) * paso;
             var maximo   = Math.ceil((subtotal * (1 + APP.tarifas.margen)) / paso) * paso;
 
-            // Renderizar metricas
             document.getElementById('resKm').innerText    = km.toFixed(1) + ' km';
             document.getElementById('resMin').innerText   = '~' + minutos + ' min';
             document.getElementById('resPrecio').innerText = formatoCLP(estimado);
@@ -853,8 +1253,9 @@
             document.getElementById('desgloseRango').innerText     = formatoCLP(minimo) + ' a ' + formatoCLP(maximo);
 
             var nombreServicio = APP.servicioActual === 'vulcanizacion' ? 'Vulcanizacion Movil' : 'Auxilio de Bateria';
+            var linkMaps = 'https://www.google.com/maps/dir/?api=1&destination=' + cLat + ',' + cLng;
 
-            // ---- Mensaje para el CLIENTE (sin asteriscos, sin emojis problematicos) ----
+            // ---- Mensaje para el CLIENTE ----
             var lineas = [
                 'Hola! Gracias por comunicarte con ZeroPinchazo',
                 '----------------------------------------',
@@ -877,34 +1278,39 @@
                 'Confirmas el envio del movil a tu ubicacion?',
                 'Responde SI para despachar al tecnico de inmediato.'
             ];
-            var mensajeParaCliente = lineas.join('\n');
-            document.getElementById('txtMensajeCliente').value = mensajeParaCliente;
+            document.getElementById('txtMensajeCliente').value = lineas.join('\n');
 
-            // ---- Mensaje para el TECNICO (con formato para WhatsApp del operador) ----
+            // ---- Mensaje para el TECNICO ----
             var lineasTecnico = [
                 'DESPACHO ZEROPINCHAZO',
                 '========================',
                 'Servicio: ' + nombreServicio,
                 'Direccion Cliente: ' + APP.cliente.direccion,
-                'Google Maps: https://www.google.com/maps/dir/?api=1&destination=' + cLat + ',' + cLng,
+                'Google Maps: ' + linkMaps,
                 'Distancia: ' + km.toFixed(1) + ' km',
                 'ETA: ~' + minutos + ' min',
                 'Valor a cobrar: ' + formatoCLP(estimado),
                 '========================',
                 'Confirma que inicias ruta al destino.'
             ];
-            var mensajeTecnico = lineasTecnico.join('\n');
-
             var telTecnico = APP.tarifas.whatsappTecnico.replace(/[^0-9]/g, '');
             document.getElementById('btnDespacharTecnicoWsp').href =
-                'https://wa.me/' + telTecnico + '?text=' + encodeURIComponent(mensajeTecnico);
+                'https://wa.me/' + telTecnico + '?text=' + encodeURIComponent(lineasTecnico.join('\n'));
 
-            // Mostrar card resultado
-            var card = document.getElementById('cardResultado');
-            card.classList.remove('hidden');
-            card.classList.add('slide-up');
-            setTimeout(function() { card.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 100);
-            lucide.createIcons();
+            // ---- Mensaje del cliente hacia el negocio (modo cliente) ----
+            var lineasPedido = [
+                'Hola ZeroPinchazo! Necesito el auxilio movil urgente:',
+                'Servicio: ' + nombreServicio,
+                'Ubicacion: ' + APP.cliente.direccion,
+                'Mapa: https://www.google.com/maps?q=' + cLat + ',' + cLng,
+                'Distancia: ' + km.toFixed(1) + ' km',
+                'Llegada aproximada: ~' + minutos + ' min',
+                'Presupuesto cotizado: ' + formatoCLP(estimado) + ' CLP',
+                'Por favor confirmar despacho del tecnico.'
+            ];
+            var telNegocio = CONFIG.whatsappNegocio.replace(/[^0-9]/g, '');
+            document.getElementById('btnPedirTecnico').href =
+                'https://wa.me/' + telNegocio + '?text=' + encodeURIComponent(lineasPedido.join('\n'));
         }
 
         // ---- Enviar WhatsApp al cliente (lee textarea en tiempo real) ----
@@ -971,7 +1377,7 @@
                 iconSize: [32, 32]
             });
             var mCliente = L.marker([APP.cliente.lat, APP.cliente.lng], { icon: iconCliente })
-                .bindPopup('<b>Cliente</b><br>' + APP.cliente.direccion)
+                .bindPopup((function() { var el = document.createElement('div'); el.textContent = 'Cliente: ' + APP.cliente.direccion; return el; })())
                 .addTo(APP.map);
             APP.layers.push(mCliente);
 
@@ -989,7 +1395,33 @@
             setTimeout(function() { APP.map.invalidateSize(); }, 200);
         }
 
-        // ---- Inicializacion ----
+        // ---- Modo cliente: detectar su ubicacion automaticamente ----
+        function ubicarCliente() {
+            var estado = document.getElementById('estadoUbicacionCliente');
+            if (!navigator.geolocation) {
+                estado.textContent = 'Tu navegador no permite GPS. Escribe tu direccion abajo.';
+                document.getElementById('inputDireccionCliente').focus();
+                return;
+            }
+            estado.textContent = 'Detectando tu ubicacion automaticamente...';
+            navigator.geolocation.getCurrentPosition(
+                function(pos) {
+                    estado.textContent = 'Ubicacion detectada. Calculando tu presupuesto...';
+                    procesarEntrada(pos.coords.latitude + ',' + pos.coords.longitude, 'gps').then(function() {
+                        estado.textContent = 'Listo! Revisa tu presupuesto abajo.';
+                    });
+                },
+                function() {
+                    estado.textContent = 'No pudimos obtener tu ubicacion. Escribe tu direccion abajo y se calcula sola.';
+                    document.getElementById('inputDireccionCliente').focus();
+                },
+                { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+            );
+        }
+
+        // ====================================================================
+        // INICIALIZACION AUTOMATICA
+        // ====================================================================
         actualizarEtiquetaTecnico();
 
         // Cerrar modales al hacer clic en el overlay
@@ -999,6 +1431,79 @@
         document.getElementById('modalCoordenadas').addEventListener('click', function(e) {
             if (e.target === this) toggleModalCoordenadas();
         });
+
+        // Ajustes: se guardan solos al cambiar cualquier campo
+        ['cfgBase', 'cfgPrecioKm', 'cfgKmInc', 'cfgMinimo', 'cfgWhatsappTecnico'].forEach(function(id) {
+            document.getElementById(id).addEventListener('change', function() { guardarAjustes(true); });
+        });
+
+        // Direccion: cotiza sola al pegar o al dejar de escribir
+        (function() {
+            var inputDir = document.getElementById('inputDireccionCliente');
+            inputDir.addEventListener('input', function() {
+                clearTimeout(APP.timerAuto);
+                var v = inputDir.value.trim();
+                if (v.length < 6) return;
+                setHint('Calculando en un momento...');
+                APP.timerAuto = setTimeout(function() { procesarEntrada(v, 'tipeo'); }, CONFIG.autoCalcMs);
+            });
+            inputDir.addEventListener('paste', function(e) {
+                var t = (e.clipboardData || window.clipboardData).getData('text');
+                if (!t) return;
+                e.preventDefault();
+                clearTimeout(APP.timerAuto);
+                inputDir.value = t.replace(/\s+/g, ' ').trim();
+                procesarEntrada(t, 'pegado');
+            });
+
+            var inTel = document.getElementById('inputTelefonoCliente');
+            inTel.addEventListener('blur', function() { inTel.value = normalizarTelefono(inTel.value); });
+        })();
+
+        (async function iniciar() {
+            // 1. Backend opcional (cuando la pagina se sirve desde FastAPI)
+            var hayBackend = await cargarConfigBackend();
+            if (hayBackend) {
+                await sincronizarBackend();
+                setInterval(sincronizarBackend, CONFIG.backendPollSegundos * 1000);
+            }
+            actualizarEtiquetaTecnico();
+
+            // 2. GPS del tecnico automatico (modo operador)
+            if (!MODO_CLIENTE && APP.seguirGPS && !APP.backendVivo) {
+                var estadoPermiso = 'prompt';
+                try {
+                    if (navigator.permissions) {
+                        estadoPermiso = (await navigator.permissions.query({ name: 'geolocation' })).state;
+                    }
+                } catch (e) {}
+                if (estadoPermiso !== 'denied') iniciarSeguimientoGPS(false);
+                else detenerSeguimientoGPS(false);
+            } else if (!MODO_CLIENTE && !APP.backendVivo) {
+                marcarBotonGPS('apagado');
+            }
+
+            // 3. Datos que llegan por el link (?dir=...&tel=...&servicio=bateria o ?lat=..&lng=..)
+            if (PARAMS.get('servicio') === 'bateria' || PARAMS.get('servicio') === 'vulcanizacion') {
+                cambiarTipoServicio(PARAMS.get('servicio'), true);
+            }
+            if (PARAMS.get('tel') && !MODO_CLIENTE) {
+                document.getElementById('inputTelefonoCliente').value = normalizarTelefono(PARAMS.get('tel'));
+            }
+            var pLat = parseFloat(PARAMS.get('lat')), pLng = parseFloat(PARAMS.get('lng'));
+            if (!isNaN(pLat) && !isNaN(pLng)) {
+                procesarEntrada(pLat + ',' + pLng, 'gps');
+                return;
+            }
+            if (PARAMS.get('dir')) {
+                document.getElementById('inputDireccionCliente').value = PARAMS.get('dir');
+                procesarEntrada(PARAMS.get('dir'), 'url');
+                return;
+            }
+
+            // 4. Modo cliente: pedir su ubicacion apenas abre el link
+            if (MODO_CLIENTE) ubicarCliente();
+        })();
     </script>
 </body>
 </html>

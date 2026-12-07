@@ -71,6 +71,9 @@ GPS_DEVICE_ID=1
 # Token secreto para que el técnico reporte GPS directo desde su celular
 GPS_WEBHOOK_SECRET=zeropinchazo_secret_gps
 
+# WhatsApp del negocio (despachos y botón del modo cliente)
+WHATSAPP_NEGOCIO=+56993681033
+
 # Ubicación del Taller Central (Respaldo si el GPS estuviera apagado)
 BASE_LAT=-33.4489
 BASE_LNG=-70.6693
@@ -146,6 +149,8 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 ### 4. Abrir el Dashboard en el navegador
+Cuando la página se sirve desde este backend, se configura sola: lee las tarifas y el WhatsApp del `.env` (`GET /api/v1/config`) y consulta el GPS real del móvil cada 15 segundos (`GET /api/v1/vehiculo`). La versión para clientes está en `http://localhost:8000/cliente`.
+
 Ingresa a `http://localhost:8000`:
 - Podrás ver el estado del GPS del técnico en vivo.
 - Podrás cambiar la posición del móvil para simular que está en distintas comunas.
