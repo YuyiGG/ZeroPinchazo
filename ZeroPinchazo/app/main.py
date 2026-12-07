@@ -56,6 +56,23 @@ def health_check():
     return {"status": "ok", "app": "ZeroPinchazo", "version": "1.0.0"}
 
 
+@app.get("/api/v1/config")
+def obtener_configuracion_publica():
+    """Tarifas y datos públicos del negocio para que la página web se configure sola."""
+    return {
+        "whatsapp_negocio": settings.whatsapp_negocio,
+        "base": {"lat": settings.base_lat, "lng": settings.base_lng, "nombre": settings.base_nombre},
+        "tarifas": {
+            "cargoBase": settings.cargo_base,
+            "precioKm": settings.precio_por_km,
+            "kmIncluidos": settings.km_incluidos,
+            "minimo": settings.cobro_minimo,
+            "redondeo": settings.redondeo,
+            "margen": settings.margen_rango,
+        },
+    }
+
+
 @app.get("/api/v1/vehiculo")
 async def obtener_estado_vehiculo():
     """Retorna la posición actual del vehículo técnico."""
@@ -183,6 +200,7 @@ async def webhook_whatsapp(
 # ============================================================================
 
 @app.get("/", response_class=HTMLResponse)
+@app.get("/cliente", response_class=HTMLResponse)
 async def dashboard_interactivo():
     """Sirve la interfaz web moderna, clara y amigable de ZeroPinchazo."""
     index_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "index.html")

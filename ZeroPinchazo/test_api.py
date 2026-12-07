@@ -36,6 +36,16 @@ def test_gps_update_and_vehiculo():
     print("✅ /api/v1/gps/update y /api/v1/vehiculo OK")
 
 
+def test_config_publica():
+    r = client.get("/api/v1/config")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["tarifas"]["cargoBase"] == settings.cargo_base
+    assert data["whatsapp_negocio"]
+    assert client.get("/cliente").status_code == 200
+    print("✅ /api/v1/config y /cliente OK")
+
+
 def test_cotizar_endpoint():
     # Cotizar por coordenadas directas
     r = client.post(
@@ -81,6 +91,7 @@ if __name__ == "__main__":
     print("🚀 PROBANDO ENDPOINTS HTTP FASTAPI...")
     test_health()
     test_gps_update_and_vehiculo()
+    test_config_publica()
     test_cotizar_endpoint()
     test_whatsapp_webhook_pin()
     test_whatsapp_webhook_confirmacion()
