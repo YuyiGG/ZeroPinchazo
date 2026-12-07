@@ -1066,10 +1066,18 @@
         async function geocodificar(q) {
             var k = q.toLowerCase();
             if (APP.geoCache[k] !== undefined) return APP.geoCache[k];
-            var data = await fetchJSON(
-                'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=cl&accept-language=es' +
-                '&viewbox=-71.05,-33.20,-70.40,-33.75&q=' + encodeURIComponent(q), 8000);
-            var res = (data && data.length) ? { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) } : null;
+            var res = null;
+            try {
+                var data = await fetchJSON(
+                    'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=cl&accept-language=es' +
+                    '&viewbox=-71.05,-33.20,-70.40,-33.75&q=' + encodeURIComponent(q), 8000);
+                res = (data && data.length) ? { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) } : null;
+            } catch (e) {
+                // Respaldo automatico si OpenStreetMap/Nominatim no responde o limita consultas
+                var p = await fetchJSON('https://photon.komoot.io/api/?limit=5&lat=-33.45&lon=-70.65&q=' + encodeURIComponent(q), 8000);
+                var f = (p.features || []).filter(function(x) { return (x.properties || {}).countrycode === 'CL'; })[0];
+                res = f ? { lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] } : null;
+            }
             APP.geoCache[k] = res;
             return res;
         }
@@ -1085,7 +1093,14 @@
                 var txt = [calle, comuna].filter(Boolean).join(', ');
                 return txt || (d.display_name || '').split(',').slice(0, 3).join(',');
             } catch (e) {
-                return null;
+                try {
+                    var p = await fetchJSON('https://photon.komoot.io/reverse?lat=' + lat + '&lon=' + lng, 5000);
+                    var pr = (p.features && p.features[0] && p.features[0].properties) || {};
+                    var calle2 = [pr.street, pr.housenumber].filter(Boolean).join(' ');
+                    return [calle2, pr.district || pr.city].filter(Boolean).join(', ') || null;
+                } catch (e2) {
+                    return null;
+                }
             }
         }
 
