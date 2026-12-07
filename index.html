@@ -236,6 +236,8 @@
         body.modo-cliente .solo-operador { display: none !important; }
         body:not(.modo-cliente) .solo-cliente { display: none !important; }
         body.modo-cliente #contBtnCalcular { grid-column: span 5 / span 5; }
+        body.modo-tecnico .solo-operador, body.modo-tecnico main > *:not(.solo-tecnico) { display: none !important; }
+        body:not(.modo-tecnico) .solo-tecnico { display: none !important; }
     </style>
 </head>
 <body class="antialiased selection:bg-amber-100 selection:text-amber-900">
@@ -313,6 +315,19 @@
             <div id="coordDisplay" class="mt-2.5 text-[10px] text-slate-400 text-center font-mono bg-slate-50 rounded-xl py-1.5 border border-slate-100">
                 Lat: <span id="dispLat">-33.4372</span> &nbsp;|&nbsp; Lng: <span id="dispLng">-70.6345</span>
             </div>
+            <div id="estadoTecnico" class="mt-1.5 text-[10px] font-semibold text-center text-slate-500">Esperando la ubicacion del tecnico...</div>
+        </div>
+
+        <!-- ===== MODO TECNICO: COMPARTIR UBICACION EN VIVO ===== -->
+        <div class="glass-card p-5 solo-tecnico text-center space-y-3">
+            <h2 class="font-heading font-black text-lg text-slate-900 leading-tight">Compartir mi ubicacion con la central</h2>
+            <p id="tecEstado" class="text-xs text-slate-500">Preparando...</p>
+            <p id="tecUltimo" class="text-[11px] text-slate-400 font-mono"></p>
+            <button type="button" onclick="toggleCompartirTecnico()" id="btnTecCompartir" class="btn-gps mx-auto" style="padding:12px 20px;font-size:14px">
+                <i data-lucide="radio" class="w-4 h-4"></i>
+                <span id="txtTecCompartir">Empezar a compartir</span>
+            </button>
+            <p class="text-[10px] text-slate-400 leading-snug">Deja esta pagina abierta mientras trabajas. La pantalla se mantiene encendida sola. Si la cierras, vuelve a abrir este mismo link y sigue compartiendo automaticamente.</p>
         </div>
 
         <!-- ===== MODO CLIENTE: UBICACION AUTOMATICA ===== -->
@@ -589,6 +604,15 @@
                 </label>
                 <button type="button" onclick="copiarLinkClientes()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 rounded-xl transition" id="btnLinkClientes">Copiar link para clientes</button>
             </div>
+            <div class="text-xs space-y-1.5">
+                <label class="text-slate-700 font-bold block flex items-center gap-1.5">
+                    <i data-lucide="radio" class="w-3.5 h-3.5 text-amber-500"></i>
+                    Ubicacion del tecnico en vivo:
+                </label>
+                <button type="button" onclick="copiarLinkTecnico()" class="w-full font-bold py-2 rounded-xl transition text-slate-900" style="background:linear-gradient(135deg,#fde68a,#fbbf24)">Copiar link para el celular del tecnico</button>
+                <label class="text-slate-500 block text-[10px] uppercase font-bold tracking-wider pt-1">Canal privado (igual en todos tus equipos):</label>
+                <input type="text" id="cfgCanal" class="w-full bg-slate-50 border border-slate-200 focus:border-amber-500 rounded-xl px-2.5 py-1.5 text-slate-800 font-mono text-[11px] outline-none">
+            </div>
             <p class="text-[10px] text-slate-400 text-center">Los cambios se guardan automaticamente.</p>
 
             <button onclick="guardarAjustes()" class="w-full font-black py-3 rounded-2xl text-sm transition active:scale-[0.98] text-slate-900" style="background:linear-gradient(135deg,#f59e0b,#d97706);box-shadow:0 8px 20px -4px rgba(245,158,11,0.4)">
@@ -622,6 +646,9 @@
             <button onclick="guardarCoordenadasManuales()" class="w-full text-slate-900 font-bold py-2.5 rounded-xl text-xs transition active:scale-[0.98]" style="background:linear-gradient(135deg,#f59e0b,#d97706)">
                 Fijar Posicion del Tecnico
             </button>
+            <button onclick="tomarGPSActual()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 rounded-xl text-xs transition">
+                Usar la ubicacion de este dispositivo
+            </button>
         </div>
     </div>
 
@@ -643,12 +670,33 @@
             gpsRecalcMetros: 300,      // recotizar solo si el tecnico se movio mas que esto
             gpsRecalcSegundos: 30,     // y como maximo una vez cada N segundos
             backendPollSegundos: 15,   // cada cuanto se consulta el GPS del movil en el backend
-            autoCalcMs: 1500           // espera tras dejar de escribir antes de cotizar solo
+            autoCalcMs: 1500,          // espera tras dejar de escribir antes de cotizar solo
+            // Canal en vivo del tecnico (servicio gratuito ntfy.sh, sin cuenta)
+            ntfyServidor: 'https://ntfy.sh',
+            tecnicoMinSegundos: 90,    // el celular del tecnico envia como maximo cada 90 s...
+            tecnicoMinMetros: 150,     // ...y solo si se movio 150 m
+            tecnicoLatidoSegundos: 300,// aunque no se mueva, avisa cada 5 min que sigue conectado
+            tecnicoSinSenalMinutos: 15 // despues de esto el panel avisa que no hay senal reciente
         };
 
         var PARAMS = new URLSearchParams(location.search);
         var MODO_CLIENTE = PARAMS.get('modo') === 'cliente' || /\/cliente\/?$/.test(location.pathname);
+        var MODO_TECNICO = !MODO_CLIENTE && PARAMS.get('modo') === 'tecnico';
         if (MODO_CLIENTE) document.body.classList.add('modo-cliente');
+        if (MODO_TECNICO) document.body.classList.add('modo-tecnico');
+
+        // Canal privado que une el celular del tecnico con el panel (se guarda en cada equipo)
+        function nuevoCanal() {
+            var a = new Uint8Array(12);
+            crypto.getRandomValues(a);
+            return 'zp-' + Array.prototype.map.call(a, function(b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+        }
+        var CANAL = null;
+        if (!MODO_CLIENTE) {
+            CANAL = (PARAMS.get('canal') || localStorage.getItem('zp_canal') || '').trim();
+            if (!CANAL && !MODO_TECNICO) CANAL = nuevoCanal();
+            if (CANAL) localStorage.setItem('zp_canal', CANAL);
+        }
 
         function lsNum(clave, porDefecto) {
             if (MODO_CLIENTE) return porDefecto;
@@ -681,9 +729,11 @@
                 whatsappTecnico: lsStr('zp_wsp_tec', CONFIG.whatsappNegocio)
             },
             // Seguir el GPS automaticamente (activado por defecto)
-            seguirGPS: MODO_CLIENTE ? true : localStorage.getItem('zp_auto_gps') !== '0',
+            seguirGPS: MODO_CLIENTE ? true : localStorage.getItem('zp_seguir_tec') !== '0',
             gpsWatchId: null,
             backendVivo: false,
+            tecnicoVivo: (function() { try { return JSON.parse(localStorage.getItem('zp_tec_vivo')); } catch (e) { return null; } })(),
+            sse: null,
             ultimoRecalc: null,
             cliente: null,
             ultimo: null,
@@ -757,6 +807,7 @@
                 document.getElementById('cfgKmInc').value = APP.tarifas.kmIncluidos;
                 document.getElementById('cfgMinimo').value = APP.tarifas.minimo;
                 document.getElementById('cfgWhatsappTecnico').value = APP.tarifas.whatsappTecnico;
+                document.getElementById('cfgCanal').value = CANAL || '';
             }
         }
 
@@ -803,7 +854,7 @@
             opts = opts || {};
             if (!opts.automatico && APP.seguirGPS && !MODO_CLIENTE) {
                 detenerSeguimientoGPS(false);
-                avisar('Posicion fijada a mano. El GPS automatico quedo en pausa.');
+                avisar('Posicion fijada a mano. Se dejo de seguir al tecnico (vuelve con el boton verde).');
             }
 
             APP.tecnico.lat = lat;
@@ -840,72 +891,209 @@
             btn.classList.remove('gps-vivo', 'pulse-glow');
             if (estado === 'vivo') {
                 btn.classList.add('gps-vivo');
-                txt.textContent = 'GPS en vivo';
+                txt.textContent = 'Tecnico en vivo';
             } else if (estado === 'buscando') {
                 btn.classList.add('pulse-glow');
-                txt.textContent = 'Buscando GPS...';
+                txt.textContent = 'Esperando tecnico';
             } else {
                 btn.classList.add('pulse-glow');
-                txt.textContent = 'Activar GPS';
+                txt.textContent = 'Seguir tecnico';
             }
         }
 
         function toggleGPS() {
             if (APP.seguirGPS) {
                 detenerSeguimientoGPS(false);
-                avisar('Seguimiento GPS desactivado.');
+                avisar('Dejaste de seguir al tecnico. La posicion queda fija.');
             } else {
                 iniciarSeguimientoGPS(true);
             }
         }
 
+        // Seguir automaticamente la posicion del tecnico (celular del tecnico o GPS del backend)
         function iniciarSeguimientoGPS(desdeBoton) {
             APP.seguirGPS = true;
-            guardarLS('zp_auto_gps', '1');
-
-            // Si el backend ya entrega el GPS del movil, ese tiene prioridad
+            guardarLS('zp_seguir_tec', '1');
             if (APP.backendVivo) {
                 sincronizarBackend();
                 marcarBotonGPS('vivo');
                 return;
             }
-            if (!navigator.geolocation) {
-                if (desdeBoton) avisar('Tu navegador no soporta GPS.', 'error');
-                marcarBotonGPS('apagado');
+            if (APP.tecnicoVivo) {
+                aplicarPosicionTecnicoVivo(true);
                 return;
             }
-            if (APP.gpsWatchId !== null) return;
-
             marcarBotonGPS('buscando');
-            APP.gpsWatchId = navigator.geolocation.watchPosition(
-                function(pos) {
-                    if (APP.backendVivo || !APP.seguirGPS) return;
-                    setPosicionTecnico(pos.coords.latitude, pos.coords.longitude, 'GPS en vivo', { automatico: true });
-                    marcarBotonGPS('vivo');
-                },
-                function(err) {
-                    if (err.code === 1) {
-                        // Permiso denegado: no volver a pedirlo automaticamente
-                        detenerSeguimientoGPS(false);
-                        if (desdeBoton) avisar('Permiso de GPS denegado. Activalo en los ajustes del navegador.', 'error');
-                    } else if (desdeBoton) {
-                        avisar('Aun no hay senal GPS. Seguimos intentando...', 'info');
-                    }
-                },
-                { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
-            );
+            if (desdeBoton) avisar('Esperando la ubicacion del tecnico. Enviale su link desde Ajustes.');
         }
 
         function detenerSeguimientoGPS(guardarPreferenciaActiva) {
-            if (APP.gpsWatchId !== null) navigator.geolocation.clearWatch(APP.gpsWatchId);
-            APP.gpsWatchId = null;
             APP.seguirGPS = false;
-            if (!guardarPreferenciaActiva) guardarLS('zp_auto_gps', '0');
+            if (!guardarPreferenciaActiva) guardarLS('zp_seguir_tec', '0');
             marcarBotonGPS('apagado');
         }
 
-        // Compatibilidad con la funcion anterior
-        function tomarGPSActual() { iniciarSeguimientoGPS(true); }
+        // Usar una sola vez la ubicacion de este dispositivo (por ejemplo, si vas con el tecnico)
+        function tomarGPSActual() {
+            if (!navigator.geolocation) { avisar('Tu navegador no soporta GPS.', 'error'); return; }
+            navigator.geolocation.getCurrentPosition(function(pos) {
+                setPosicionTecnico(pos.coords.latitude, pos.coords.longitude, 'Este dispositivo');
+                document.getElementById('modalCoordenadas').classList.add('hidden');
+            }, function() {
+                avisar('No se pudo obtener el GPS. Revisa los permisos del navegador.', 'error');
+            }, { enableHighAccuracy: true, timeout: 12000 });
+        }
+
+        // ---- Canal en vivo del tecnico (panel del operador) ----
+        function minutosDesde(t) { return Math.max(0, Math.round((Date.now() - t) / 60000)); }
+
+        function actualizarEstadoTecnico() {
+            var el = document.getElementById('estadoTecnico');
+            var v = APP.tecnicoVivo;
+            if (APP.backendVivo) { el.textContent = 'GPS del movil conectado al sistema.'; el.style.color = '#15803d'; return; }
+            if (!v) {
+                el.textContent = 'Aun no llega la ubicacion del tecnico. Enviale su link desde Ajustes.';
+                el.style.color = '#b45309';
+                return;
+            }
+            var min = minutosDesde(v.t);
+            var cuando = min < 1 ? 'recien' : ('hace ' + min + ' min');
+            if (min >= CONFIG.tecnicoSinSenalMinutos) {
+                el.textContent = 'Sin senal reciente del tecnico (ultima ubicacion ' + cuando + '). Pidele abrir su link.';
+                el.style.color = '#b91c1c';
+            } else {
+                el.textContent = 'Ubicacion del tecnico actualizada ' + cuando + (v.vel ? ' - ' + Math.round(v.vel) + ' km/h' : '') + '.';
+                el.style.color = '#15803d';
+            }
+        }
+
+        function aplicarPosicionTecnicoVivo(forzar) {
+            var v = APP.tecnicoVivo;
+            if (!v || !APP.seguirGPS || APP.backendVivo || MODO_TECNICO) { actualizarEstadoTecnico(); return; }
+            if (forzar || v.lat !== APP.tecnico.lat || v.lng !== APP.tecnico.lng) {
+                setPosicionTecnico(v.lat, v.lng, 'Tecnico en vivo', { automatico: true });
+            }
+            marcarBotonGPS(minutosDesde(v.t) < CONFIG.tecnicoSinSenalMinutos ? 'vivo' : 'buscando');
+            actualizarEstadoTecnico();
+        }
+
+        // Acepta el formato de esta pagina ({lat,lng,t}) y el de la app OwnTracks ({lat,lon,tst,vel})
+        function recibirMensajeTecnico(m) {
+            if (!m || m.event !== 'message' || !m.message) return;
+            var d;
+            try { d = JSON.parse(m.message); } catch (e) { return; }
+            var lat = parseFloat(d.lat), lng = parseFloat(d.lng !== undefined ? d.lng : d.lon);
+            if (isNaN(lat) || isNaN(lng)) return;
+            var t = d.t || (d.tst ? d.tst * 1000 : m.time * 1000);
+            if (APP.tecnicoVivo && APP.tecnicoVivo.t > t) return; // mensaje viejo
+            APP.tecnicoVivo = { lat: lat, lng: lng, t: t, vel: d.vel || null };
+            localStorage.setItem('zp_tec_vivo', JSON.stringify(APP.tecnicoVivo));
+            aplicarPosicionTecnicoVivo(false);
+        }
+
+        async function conectarCanalTecnico() {
+            if (!CANAL || MODO_CLIENTE || MODO_TECNICO) return;
+            var url = CONFIG.ntfyServidor + '/' + encodeURIComponent(CANAL);
+            if (APP.sse) APP.sse.close();
+            try {
+                var txt = await fetch(url + '/json?poll=1&since=latest', { cache: 'no-store' }).then(function(r) { return r.text(); });
+                txt.trim().split('\n').forEach(function(l) { if (l) { try { recibirMensajeTecnico(JSON.parse(l)); } catch (e) {} } });
+            } catch (e) {}
+            // Conexion en vivo: cada nueva ubicacion llega al instante (se reconecta sola)
+            APP.sse = new EventSource(url + '/sse');
+            APP.sse.onmessage = function(e) { try { recibirMensajeTecnico(JSON.parse(e.data)); } catch (er) {} };
+            actualizarEstadoTecnico();
+        }
+
+        function linkBase() { return location.href.split('#')[0].split('?')[0]; }
+
+        function copiarLinkTecnico() {
+            var link = linkBase() + '?modo=tecnico&canal=' + encodeURIComponent(CANAL);
+            navigator.clipboard.writeText(link).then(function() {
+                avisar('Link del tecnico copiado. Enviaselo por WhatsApp y que lo abra en su celular.', 'ok');
+            }).catch(function() {
+                prompt('Copia este link y enviaselo al tecnico:', link);
+            });
+        }
+
+        // ---- Modo tecnico: el celular del tecnico envia su ubicacion ----
+        var TEC = { watchId: null, ultimo: null, pos: null, wakeLock: null, latido: null };
+
+        function tecTexto(estado, ultimo) {
+            document.getElementById('tecEstado').textContent = estado;
+            if (ultimo !== undefined) document.getElementById('tecUltimo').textContent = ultimo;
+        }
+
+        async function tecPedirPantallaEncendida() {
+            try { if (navigator.wakeLock && document.visibilityState === 'visible') TEC.wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+        }
+
+        async function tecEnviar(pos, motivo) {
+            var d = { lat: +pos.coords.latitude.toFixed(6), lng: +pos.coords.longitude.toFixed(6), t: Date.now() };
+            if (pos.coords.speed) d.vel = Math.round(pos.coords.speed * 3.6);
+            if (pos.coords.accuracy) d.acc = Math.round(pos.coords.accuracy);
+            try {
+                var r = await fetch(CONFIG.ntfyServidor + '/' + encodeURIComponent(CANAL), { method: 'POST', body: JSON.stringify(d) });
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                TEC.ultimo = { lat: d.lat, lng: d.lng, t: d.t };
+                var h = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+                tecTexto('Compartiendo tu ubicacion con la central.', 'Ultimo envio: ' + h + ' (precision ' + (d.acc || '?') + ' m)');
+            } catch (e) {
+                tecTexto('No se pudo enviar (sin internet?). Reintentando solo...', undefined);
+            }
+        }
+
+        function tecQuizasEnviar(pos, forzar) {
+            TEC.pos = pos;
+            var u = TEC.ultimo;
+            if (forzar || !u) return tecEnviar(pos);
+            var seg = (Date.now() - u.t) / 1000;
+            var m = distanciaMetros(u.lat, u.lng, pos.coords.latitude, pos.coords.longitude);
+            if ((seg >= CONFIG.tecnicoMinSegundos && m >= CONFIG.tecnicoMinMetros) || seg >= CONFIG.tecnicoLatidoSegundos) tecEnviar(pos);
+        }
+
+        function tecIniciar() {
+            if (!CANAL) { tecTexto('Este link no tiene canal. Pide a la central el link del tecnico.', ''); return; }
+            if (!navigator.geolocation) { tecTexto('Este celular no permite GPS en el navegador.', ''); return; }
+            localStorage.setItem('zp_tec_activo', '1');
+            document.getElementById('txtTecCompartir').textContent = 'Dejar de compartir';
+            document.getElementById('btnTecCompartir').classList.add('gps-vivo');
+            tecTexto('Buscando senal GPS... (acepta el permiso de ubicacion)', undefined);
+            tecPedirPantallaEncendida();
+            if (TEC.watchId === null) {
+                TEC.watchId = navigator.geolocation.watchPosition(function(pos) { tecQuizasEnviar(pos, false); }, function(err) {
+                    if (err.code === 1) tecTexto('Permiso de ubicacion denegado. Activalo en los ajustes del navegador y recarga.', '');
+                }, { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 });
+            }
+            clearInterval(TEC.latido);
+            TEC.latido = setInterval(function() { if (TEC.pos) tecQuizasEnviar(TEC.pos, false); }, 30000);
+        }
+
+        function tecDetener() {
+            localStorage.setItem('zp_tec_activo', '0');
+            if (TEC.watchId !== null) navigator.geolocation.clearWatch(TEC.watchId);
+            TEC.watchId = null;
+            clearInterval(TEC.latido);
+            if (TEC.wakeLock) { try { TEC.wakeLock.release(); } catch (e) {} TEC.wakeLock = null; }
+            document.getElementById('txtTecCompartir').textContent = 'Empezar a compartir';
+            document.getElementById('btnTecCompartir').classList.remove('gps-vivo');
+            tecTexto('Ubicacion pausada. La central no ve tu posicion.', undefined);
+        }
+
+        function toggleCompartirTecnico() { if (TEC.watchId !== null) tecDetener(); else tecIniciar(); }
+
+        function iniciarModoTecnico() {
+            document.title = 'ZeroPinchazo | Tecnico';
+            // Al volver a la pagina: pantalla encendida otra vez y envio inmediato de la posicion
+            document.addEventListener('visibilitychange', function() {
+                if (document.visibilityState === 'visible' && TEC.watchId !== null) {
+                    tecPedirPantallaEncendida();
+                    navigator.geolocation.getCurrentPosition(function(pos) { tecQuizasEnviar(pos, true); }, function() {}, { enableHighAccuracy: true, timeout: 15000 });
+                }
+            });
+            if (localStorage.getItem('zp_tec_activo') !== '0') tecIniciar();
+            else tecTexto('Ubicacion pausada. Presiona el boton para compartir.', '');
+        }
 
         // ---- Backend opcional (FastAPI): GPS real del movil y tarifas del .env ----
         async function cargarConfigBackend() {
@@ -941,10 +1129,6 @@
                 if (typeof d.latitud !== 'number') return false;
                 APP.backendVivo = d.origen !== 'taller_base';
                 if (APP.backendVivo && APP.seguirGPS) {
-                    if (APP.gpsWatchId !== null) {
-                        navigator.geolocation.clearWatch(APP.gpsWatchId);
-                        APP.gpsWatchId = null;
-                    }
                     var cambio = d.latitud !== APP.tecnico.lat || d.longitud !== APP.tecnico.lng;
                     if (cambio) setPosicionTecnico(d.latitud, d.longitud, 'GPS del movil (en vivo)', { automatico: true });
                     if (!MODO_CLIENTE) marcarBotonGPS('vivo');
@@ -1451,6 +1635,16 @@
         ['cfgBase', 'cfgPrecioKm', 'cfgKmInc', 'cfgMinimo', 'cfgWhatsappTecnico'].forEach(function(id) {
             document.getElementById(id).addEventListener('change', function() { guardarAjustes(true); });
         });
+        document.getElementById('cfgCanal').addEventListener('change', function() {
+            var v = this.value.trim();
+            if (!v || v === CANAL) { this.value = CANAL; return; }
+            CANAL = v;
+            localStorage.setItem('zp_canal', CANAL);
+            APP.tecnicoVivo = null;
+            localStorage.removeItem('zp_tec_vivo');
+            conectarCanalTecnico();
+            avisar('Canal actualizado. Recuerda enviar el nuevo link al tecnico.', 'ok');
+        });
 
         // Direccion: cotiza sola al pegar o al dejar de escribir
         (function() {
@@ -1484,21 +1678,17 @@
             }
             actualizarEtiquetaTecnico();
 
-            // 2. GPS del tecnico automatico (modo operador)
-            if (!MODO_CLIENTE && APP.seguirGPS && !APP.backendVivo) {
-                var estadoPermiso = 'prompt';
-                try {
-                    if (navigator.permissions) {
-                        estadoPermiso = (await navigator.permissions.query({ name: 'geolocation' })).state;
-                    }
-                } catch (e) {}
-                if (estadoPermiso !== 'denied') iniciarSeguimientoGPS(false);
-                else detenerSeguimientoGPS(false);
-            } else if (!MODO_CLIENTE && !APP.backendVivo) {
-                marcarBotonGPS('apagado');
+            // 2. Modo tecnico: este celular comparte su ubicacion y nada mas
+            if (MODO_TECNICO) { iniciarModoTecnico(); return; }
+
+            // 3. Panel del operador: seguir al tecnico en vivo (no usa el GPS de este equipo)
+            if (!MODO_CLIENTE) {
+                if (APP.seguirGPS) iniciarSeguimientoGPS(false); else marcarBotonGPS('apagado');
+                conectarCanalTecnico();
+                setInterval(actualizarEstadoTecnico, 30000);
             }
 
-            // 3. Datos que llegan por el link (?dir=...&tel=...&servicio=bateria o ?lat=..&lng=..)
+            // 4. Datos que llegan por el link (?dir=...&tel=...&servicio=bateria o ?lat=..&lng=..)
             if (PARAMS.get('servicio') === 'bateria' || PARAMS.get('servicio') === 'vulcanizacion') {
                 cambiarTipoServicio(PARAMS.get('servicio'), true);
             }
@@ -1516,7 +1706,7 @@
                 return;
             }
 
-            // 4. Modo cliente: pedir su ubicacion apenas abre el link
+            // 5. Modo cliente: pedir su ubicacion apenas abre el link
             if (MODO_CLIENTE) ubicarCliente();
         })();
     </script>

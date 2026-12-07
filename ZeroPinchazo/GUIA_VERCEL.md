@@ -41,8 +41,17 @@ Para que tus clientes tengan **cero asperezas** y puedan cotizar y pedir el auxi
 
 ## 🤖 Todo lo que la página hace sola
 
+**Ubicación del técnico siempre disponible (link del técnico):**
+1. En tu panel abre ⚙️ Ajustes y presiona **"Copiar link para el celular del técnico"**.
+2. Envíale ese link al técnico por WhatsApp. Lo abre en su celular y acepta el permiso de ubicación (solo la primera vez).
+3. Desde ese momento su celular envía su posición a tu panel, que se actualiza sola en vivo y muestra "actualizada hace X min". Si pasan más de 15 minutos sin señal, el panel te avisa en rojo.
+4. El técnico debe dejar la página abierta. La pantalla se mantiene encendida sola. Si la cierra, basta con volver a abrir el mismo link.
+- La conexión usa el servicio gratuito **ntfy.sh** con un canal privado aleatorio (no hay que crear cuenta). El canal aparece en Ajustes: si usas el panel en otro equipo, copia ahí el mismo canal.
+- **Opcional, para que funcione con la pantalla apagada:** instala en el celular del técnico la app gratuita **OwnTracks**, en modo HTTP, con la URL `https://ntfy.sh/<tu-canal>`. El panel entiende sus mensajes.
+- Tu propio GPS ya no se usa para el técnico. Si vas con él, en "Manual" está el botón "Usar la ubicación de este dispositivo".
+
 **Para el operador (link normal):**
-- **GPS del técnico automático y en vivo:** al abrir la página pide permiso de ubicación una sola vez y luego sigue al técnico mientras se mueve. Si cambia mucho de posición, la cotización se actualiza sola. Si eliges una comuna a mano, el GPS automático queda en pausa (vuelve con el botón "Activar GPS").
+- **Sigue al técnico en vivo:** si el técnico se mueve mucho, la cotización se actualiza sola. Si eliges una comuna a mano, el seguimiento queda en pausa (vuelve con el botón "Seguir técnico").
 - **Cotiza sin presionar botones:** al pegar la dirección, o 1,5 segundos después de dejar de escribir, se calcula distancia, tiempo y precio.
 - **Pega el mensaje completo del cliente:** si pegas algo como *"no me parte el auto, estoy en Av. Apoquindo 3000, Las Condes, +56 9 8765 4321"*, la página detecta sola la dirección, el teléfono del cliente y el tipo de servicio (batería o pinchazo).
 - **Links y coordenadas:** acepta links largos de Google Maps y coordenadas, y busca sola el nombre de la calle para el mensaje. (Los links cortos `maps.app.goo.gl` no se pueden leer desde el navegador.)
